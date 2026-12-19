@@ -71,7 +71,22 @@ async function resumeSession(req,env){
 async function answer(body,env,ctx){const s=ctx.session,id=contestId(env);if(s.contest_id!==id)throw new Error('Phiên thi không thuộc cổng này.');const saved=await rpc(env,'save_exam_answer',{p_session_id:s.id,p_question_id:body.questionId,p_answer:body.answer,p_now:nowISO(),p_token_hash:ctx.tokenHash});return saved;}
 async function skip(body,env,ctx){return rpc(env,'skip_rcv_question',{p_session_id:ctx.session.id,p_now:nowISO(),p_token_hash:ctx.tokenHash});}
 async function finish(body,env,ctx){return rpc(env,'finish_exam',{p_session_id:ctx.session.id,p_now:nowISO(),p_reason:String(body.reason||'TU_NOP'),p_token_hash:ctx.tokenHash});}
-async function logViolation(body,env,ctx){const s=ctx.session,c=s.candidate_snapshot;await insert(env,'violation_logs',{session_id:s.id,student_id:c.maSinhVien,email:c.email,contest_id:s.contest_id,event:String(body.event||'AN_TAB').slice(0,40),client_time:String(body.clientTime||''),action:'GHI_NHAN',review:'CHO_XAC_MINH'});const violations=Number(s.violations||0)+1;await patch(env,'sessions',{id:`eq.${s.id}`},{violations,last_seen:nowISO()});return {recorded:true,violations};}
+async function logViolation(body,env,ctx){
+  const s=ctx.session,c=s.candidate_snapshot,event=String(body.event||'AN_TAB').slice(0,40);
+  if(event!=='AN_TAB')throw new Error('Sự kiện chống gian lận không hợp lệ.');
+  const previous=(await list(env,'results',{session_id:`eq.${s.id}`,select:'*',limit:1}))[0];
+  if(previous?.reason==='AUTO_VI_PHAM_AN_TAB')return {...previous,recorded:true,violations:previous.violations,status:'BI_LOAI',message:'Lượt thi đã kết thúc do rời khỏi trang thi.'};
+  if(s.status!=='DANG_THI')throw new Error('Phiên thi đã kết thúc.');
+  const violations=Number(s.violations||0)+1,now=nowISO();
+  await insert(env,'violation_logs',{session_id:s.id,student_id:c.maSinhVien,email:c.email,contest_id:s.contest_id,event,client_time:String(body.clientTime||''),action:'KET_THUC_LUOT_THI',review:'TU_DONG_LOAI'});
+  await patch(env,'sessions',{id:`eq.${s.id}`},{violations,last_seen:now});
+  const result=await rpc(env,'finish_exam',{p_session_id:s.id,p_now:now,p_reason:'AUTO_VI_PHAM_AN_TAB',p_token_hash:ctx.tokenHash});
+  await Promise.all([
+    patch(env,'results',{session_id:`eq.${s.id}`},{status:'BI_LOAI',reason:'AUTO_VI_PHAM_AN_TAB',violations}),
+    patch(env,'sessions',{id:`eq.${s.id}`},{status:'BI_LOAI',violations,last_seen:now})
+  ]);
+  return {...result,recorded:true,violations,status:'BI_LOAI',reason:'AUTO_VI_PHAM_AN_TAB',message:'Lượt thi đã kết thúc do rời khỏi trang thi.'};
+}
 
 function constantTimeEqual(a,b){const aa=enc.encode(String(a)),bb=enc.encode(String(b));let diff=aa.length^bb.length;const size=Math.max(aa.length,bb.length);for(let i=0;i<size;i++)diff|=(aa[i]||0)^(bb[i]||0);return diff===0;}
 async function adminSignature(payload,env){const key=await crypto.subtle.importKey('raw',enc.encode(env.ADMIN_SESSION_SECRET||''),{name:'HMAC',hash:'SHA-256'},false,['sign']);return b64u(await crypto.subtle.sign('HMAC',key,enc.encode(payload)));}
@@ -134,7 +149,7 @@ export default {async fetch(req,env){const headers=cors(req,env);if(req.method==
   if(req.method==='POST'&&url.pathname==='/api/answers'){const ctx=await sessionForToken(req,env);return json(await answer(await req.json(),env,ctx),200,headers);}
   if(req.method==='POST'&&url.pathname==='/api/skip'){const ctx=await sessionForToken(req,env);return json(await skip(await req.json(),env,ctx),200,headers);}
   if(req.method==='POST'&&url.pathname==='/api/submit'){const ctx=await sessionForToken(req,env,true);return json(await finish(await req.json(),env,ctx),200,headers);}
-  if(req.method==='POST'&&url.pathname==='/api/violations'){const ctx=await sessionForToken(req,env);return json(await logViolation(await req.json(),env,ctx),200,headers);}
+  if(req.method==='POST'&&url.pathname==='/api/violations'){const ctx=await sessionForToken(req,env,true);return json(await logViolation(await req.json(),env,ctx),200,headers);}
   if(req.method==='GET'&&url.pathname==='/api/admin/summary'){await adminIdentity(req,env);return json(await adminSummary(env),200,headers);}
   if(req.method==='GET'&&url.pathname==='/api/admin/dashboard'){await adminIdentity(req,env);return json(await adminDashboard(env),200,headers);}
   if(req.method==='POST'&&url.pathname==='/api/admin/status'){const a=await adminIdentity(req,env);return json(await adminStatus(await req.json(),env,a),200,headers);}
