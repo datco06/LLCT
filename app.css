@@ -130,6 +130,17 @@ img { max-width: 100%; }
 .status-violation { background: #fde7e5; color: #9b302a; }
 .admin-empty { padding: 24px; color: var(--color-muted); text-align: center; }
 
+/* Centered submit confirmation */
+.confirm-overlay { position: fixed; z-index: 10000; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(13, 27, 45, .58); backdrop-filter: blur(5px); animation: confirm-fade-in .16s ease-out; }
+.confirm-dialog { width: min(100%, 430px); padding: 28px; border: 1px solid #d6e1ee; border-top: 5px solid var(--color-primary); border-radius: 20px; background: #fff; box-shadow: 0 24px 70px rgba(6, 22, 43, .28); text-align: center; animation: confirm-pop-in .2s ease-out; }
+.confirm-icon { display: grid; width: 48px; height: 48px; margin: 0 auto 13px; place-items: center; border: 1px solid #d5e2f1; border-radius: 15px; background: #edf4fb; color: var(--color-primary); font-size: 28px; font-weight: 700; }
+.confirm-dialog h2 { margin: 0; color: var(--color-primary); font-size: 25px; line-height: 1.25; }
+.confirm-dialog p { margin: 9px 0 0; color: var(--color-muted); font-size: 17px; }
+.confirm-actions { display: flex; justify-content: center; gap: 10px; margin-top: 23px; }
+.confirm-actions .button { min-width: 128px; min-height: 45px; padding: 10px 17px; font-size: 16px; }
+@keyframes confirm-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes confirm-pop-in { from { opacity: .7; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
 @media (max-width: 760px) {
   .app-panel { margin: 15px auto; padding: 21px; border-radius: 16px; }
   .form-grid { grid-template-columns: 1fr; gap: 14px; }
@@ -142,6 +153,7 @@ img { max-width: 100%; }
   .admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .admin-metrics article:last-child { grid-column: 1 / -1; }
   .admin-table-wrap { max-height: 68vh; }
+  .confirm-dialog { padding: 23px 19px; border-radius: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

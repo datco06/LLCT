@@ -67,8 +67,20 @@
     show(`<section class="app-panel"><div class="exam-head"><div><h2>${rcv?'Rung Chuông Vàng':'Tìm hiểu Lý luận chính trị'}</h2><p>Câu ${state.position+1} / ${state.questions.length} · ${rcv?'chọn xong tự chuyển câu':'có thể quay lại sửa đáp án'}</p></div><div class="timer" id="timer" aria-live="off">--:--</div></div><div class="q-progress"><span style="width:${(state.position/state.questions.length)*100}%"></span></div><h3>${esc(questionText)}</h3><div class="answers">${opts}</div>${rcv?'':`<div class="question-map">${state.questions.map((x,i)=>`<button data-jump="${i}" class="${i===state.position?'current ':''}${state.answers[x.id]?'answered':''}">${i+1}</button>`).join('')}</div>`}<div class="app-actions">${rcv?'':`<button class="button app-secondary" id="prev">Câu trước</button><button class="button app-secondary" id="next">Câu tiếp</button>`}<button class="button" id="submit">Nộp bài</button></div><div id="save-state" class="muted" aria-live="polite"></div></section>`);
     root.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>chooseAnswer(q,b.dataset.answer));
     if(!rcv){root.querySelector('#prev').disabled=state.position===0;root.querySelector('#prev').onclick=()=>move(-1);root.querySelector('#next').onclick=()=>move(1);root.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{state.position=Number(b.dataset.jump);renderExam();});}
-    root.querySelector('#submit').onclick=()=>confirm('Lưu ý: hãy giữ nguyên trang thi trên màn hình và không chuyển tab hoặc cửa sổ khi đang làm bài. Bạn có chắc chắn muốn nộp bài ngay không? Sau khi nộp, bạn sẽ không thể sửa đáp án.')&&submitExam('TU_NOP');
+    root.querySelector('#submit').onclick=openSubmitConfirm;
     startClock();
+  }
+  function openSubmitConfirm(){
+    if(document.querySelector('#submit-confirm'))return;
+    const returnFocus=document.activeElement;
+    const modal=document.createElement('div');
+    modal.className='confirm-overlay';modal.id='submit-confirm';modal.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-copy"><span class="confirm-icon" aria-hidden="true">?</span><h2 id="confirm-title">Xác nhận nộp bài</h2><p id="confirm-copy">Bạn chắc chắn muốn nộp bài?</p><div class="confirm-actions"><button class="button app-secondary" id="confirm-close" type="button">Đóng</button><button class="button" id="confirm-submit" type="button">Nộp bài</button></div></section>';
+    const close=()=>{modal.remove();document.removeEventListener('keydown',onKey);returnFocus?.focus?.();};
+    const onKey=event=>{if(event.key==='Escape'){event.preventDefault();close();}};
+    modal.addEventListener('click',event=>{if(event.target===modal)close();});
+    modal.querySelector('#confirm-close').onclick=close;
+    modal.querySelector('#confirm-submit').onclick=()=>{modal.remove();document.removeEventListener('keydown',onKey);submitExam('TU_NOP');};
+    document.addEventListener('keydown',onKey);document.body.append(modal);modal.querySelector('#confirm-close').focus();
   }
   async function chooseAnswer(q,option) {
     state.answers[q.id]=option; document.querySelectorAll('[data-answer]').forEach(b=>b.classList.toggle('chosen',b.dataset.answer===option));
