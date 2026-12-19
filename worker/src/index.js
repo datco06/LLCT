@@ -62,8 +62,13 @@ async function createSession(body,env){
 }
 async function sessionForToken(req,env,allowFinished=false){const token=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');const [sid,secret]=token.split('.');if(!sid||!secret)throw new Error('Phiên đăng nhập thi không hợp lệ.');const rows=await list(env,'sessions',{id:`eq.${sid}`,select:'*',limit:1}),s=rows[0];if(!s||s.token_hash!==await sha256(secret))throw new Error('Không tìm thấy phiên thi.');if(!allowFinished&&s.status!=='DANG_THI')throw new Error('Phiên thi đã kết thúc.');return {session:s,secret,tokenHash:s.token_hash};}
 async function resumeSession(req,env){
-  const {session:s}=await sessionForToken(req,env);
+  const {session:s}=await sessionForToken(req,env,true);
   if(s.contest_id!==contestId(env))throw new Error('Phiên thi không thuộc cổng này.');
+  if(s.status!=='DANG_THI'){
+    const result=(await list(env,'results',{session_id:`eq.${s.id}`,select:'*',limit:1}))[0];
+    if(!result)throw new Error('Phiên thi đã kết thúc.');
+    return {finished:true,result};
+  }
   if(Date.now()>Date.parse(s.deadline))throw new Error('Phiên thi đã hết giờ. Hãy liên hệ Ban Tổ chức để đối soát.');
   const answerRows=await list(env,'answers',{session_id:`eq.${s.id}`,select:'question_id,answer'}),answers=Object.fromEntries(answerRows.map(a=>[a.question_id,a.answer]));
   return {sessionId:s.id,contest:s.contest_id,deadline:s.deadline,questionDeadline:s.rcv_question_deadline,position:s.rcv_position,questions:publicQuestions(s.exam),answers};
