@@ -105,18 +105,17 @@
   }
   async function sendVisibilityViolation(session){
     try{const result=await api('/violations',{method:'POST',keepalive:true,body:JSON.stringify({event:'AN_TAB',clientTime:new Date().toISOString()})});if(state.session?.id===session.id)showViolationResult(result);}
-    catch(e){state.violationReported=false;state.visibilityRetry=true;}
+    catch(e){state.violationReported=false;state.visibilityRetry=true;show(`<section class="app-panel"><h2>Đang xác minh lượt thi</h2>${alertBox(`Không thể ghi nhận sự kiện: ${e.message}. Lượt thi đang tạm khóa.`)}<button class="button" id="retry-violation">Thử lại</button></section>`);document.querySelector('#retry-violation').onclick=()=>{state.violationReported=true;state.visibilityRetry=false;void sendVisibilityViolation(session);};}
   }
-  let unloadingPage=false;
-  window.addEventListener('beforeunload',()=>{unloadingPage=true;});
+  let hiddenDuringExam=false;
   function reportVisibility(){
     if(!state.session)return;
-    if(document.visibilityState==='hidden'&&!state.violationReported){
-      const session=state.session;state.violationReported=true;state.visibilityRetry=false;
-      // A page refresh can emit a hidden event before unloading; let beforeunload distinguish it from a tab switch.
-      setTimeout(()=>{if(!unloadingPage&&state.session?.id===session.id)void sendVisibilityViolation(session);else if(unloadingPage)state.violationReported=false;},250);
+    if(document.visibilityState==='hidden'){hiddenDuringExam=true;return;}
+    if(document.visibilityState==='visible'&&hiddenDuringExam&&!state.violationReported){
+      hiddenDuringExam=false;state.violationReported=true;state.visibilityRetry=false;clearInterval(state.tick);
+      const session=state.session;show('<section class="app-panel"><h2>Đang xác minh lượt thi</h2><p>Đã ghi nhận việc rời trang thi. Đang cập nhật kết quả…</p></section>');
+      void sendVisibilityViolation(session);
     }
-    else if(document.visibilityState==='visible'&&state.visibilityRetry&&!state.violationReported){state.violationReported=true;state.visibilityRetry=false;void sendVisibilityViolation(state.session);}
   }
   document.addEventListener('visibilitychange',reportVisibility);
   async function submitExam(reason){if(!state.session)return;if(state.pending)return alert('Đáp án đang được lưu. Chờ hệ thống xác nhận rồi nộp bài.');if(Object.entries(state.answers).some(([id,a])=>state.synced[id]!==a))return alert('Có đáp án chưa được máy chủ xác nhận. Kiểm tra kết nối và lưu lại trước khi nộp.');clearInterval(state.tick);try{const result=await api('/submit',{method:'POST',body:JSON.stringify({reason})});localStorage.removeItem(examStorageKey);state.session=null;const message=result.status==='KHONG_DAT'?'':result.message;show(`<section class="app-panel"><h2>Kết quả bài thi</h2><p>Điểm: <b>${esc(result.score)} / ${esc(result.total)}</b> · Đúng ${esc(result.correct)} · Sai ${esc(result.wrong)} · Bỏ trống ${esc(result.blank)}</p><p>Trạng thái: <b>${esc(resultStatusLabel(result.status))}</b></p>${message?`<p>${esc(message)}</p>`:''}<a class="button" href="/">Về trang chủ</a></section>`);document.querySelector('.back-home-link')?.remove();}catch(e){show(`<section class="app-panel">${alertBox(`Chưa xác nhận nộp bài thành công: ${e.message}. Hãy giữ trang mở và thử lại.`)}<button class="button" id="retry-submit">Thử nộp lại</button></section>`);document.querySelector('#retry-submit').onclick=()=>submitExam(reason);}}
