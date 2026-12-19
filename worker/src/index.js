@@ -9,7 +9,7 @@ const json=(obj,status=200,headers={})=>new Response(JSON.stringify(obj),{status
 const nowISO=()=>new Date().toISOString();
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toUpperCase();
 const contestId=env=>env.CONTEST_ID||'RCV';
-const contestTitle=id=>id==='RCV'?'Hội thi Rung Chuông Vàng tiếng Anh':'Cuộc thi Tìm hiểu Lý luận chính trị';
+const contestTitle=id=>id==='RCV'?'Hội thi Rung Chuông Vàng tiếng Anh':'Cuộc thi Tìm hiểu chủ nghĩa Mác Lê-nin và Tư tưởng Hồ Chí Minh';
 const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
 async function sha256(s){return b64u(await crypto.subtle.digest('SHA-256',enc.encode(s)));}
 

@@ -1,6 +1,6 @@
-# Tìm hiểu Lý luận chính trị · Cụm Đoàn số 4 2026
+# Tìm hiểu chủ nghĩa Mác Lê-nin và Tư tưởng Hồ Chí Minh · Cụm Đoàn số 4 2026
 
-Project độc lập cho cuộc thi **Tìm hiểu Lý luận chính trị**. Mỗi thư mục dùng một project Supabase riêng, một cơ sở dữ liệu riêng và một cổng Cloudflare Pages riêng.
+Project độc lập cho cuộc thi **Tìm hiểu chủ nghĩa Mác Lê-nin và Tư tưởng Hồ Chí Minh**. Mỗi thư mục dùng một project Supabase riêng, một cơ sở dữ liệu riêng và một cổng Cloudflare Pages riêng.
 
 ## Có sẵn
 
