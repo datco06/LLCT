@@ -100,8 +100,8 @@ img { max-width: 100%; }
 .question-map { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 4px; }
 .question-map button { min-width: 40px; min-height: 40px; padding: 7px 10px; border: 1px solid #cad5e1; border-radius: 9px; background: #fff; color: var(--color-primary); font: 700 16px var(--font-body); cursor: pointer; transition: background-color .16s ease, border-color .16s ease; }
 .question-map button:hover { border-color: var(--color-primary); }
-.question-map button.current { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
 .question-map button.answered { border-color: #8ebcaf; background: var(--color-soft-teal); color: #205847; }
+.question-map button.current { border: 2px solid var(--color-primary); background: var(--color-primary); color: #fff; font-weight: 800; }
 .app-table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 17px; }
 .app-table th, .app-table td { padding: 11px 12px; border-bottom: 1px solid #e3e9f0; text-align: left; vertical-align: top; }
 .app-table th { background: #f3f6fa; color: var(--color-primary); font-weight: 700; }

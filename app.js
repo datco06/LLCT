@@ -74,7 +74,7 @@
     const q=state.questions[state.position]; if(!q)return finishExam();
     try{const saved=savedSession();if(saved?.id===state.session?.id){saved.position=state.position;localStorage.setItem(examStorageKey,JSON.stringify(saved));}}catch{}
     const rcv=state.session.contest==='RCV';
-    const questionText=String(q.noiDung??'').replace(/^(?:Câu\s*)+\d+\s*:\s*/iu,'');
+    const questionText=String(q.noiDung??'').replace(/^(?:Câu\s*)*\d+\s*[.:)\-–—]\s*/iu,'');
     const opts=['A','B','C','D'].map(k=>`<button class="answer ${state.answers[q.id]===k?'chosen':''}" data-answer="${k}"><em>${k}</em><span>${esc(q[k])}</span></button>`).join('');
     show(`<section class="app-panel"><div class="exam-head"><div><h2>${rcv?'Rung Chuông Vàng':'Tìm hiểu Lý luận chính trị'}</h2><p>Câu ${state.position+1} / ${state.questions.length} · ${rcv?'chọn xong tự chuyển câu':'có thể quay lại sửa đáp án'}</p></div><div class="timer" id="timer" aria-live="off">--:--</div></div><div class="q-progress"><span style="width:${(state.position/state.questions.length)*100}%"></span></div><h3>${esc(questionText)}</h3><div class="answers">${opts}</div>${rcv?'':`<div class="question-map">${state.questions.map((x,i)=>`<button data-jump="${i}" class="${i===state.position?'current ':''}${state.answers[x.id]?'answered':''}">${i+1}</button>`).join('')}</div>`}<div class="app-actions">${rcv?'':`<button class="button app-secondary" id="prev">Câu trước</button><button class="button app-secondary" id="next">Câu tiếp</button>`}<button class="button" id="submit">Nộp bài</button></div><div id="save-state" class="muted" aria-live="polite"></div></section>`);
     root.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>chooseAnswer(q,b.dataset.answer));
