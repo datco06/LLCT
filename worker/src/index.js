@@ -3,6 +3,8 @@ import { RULES, chooseQuestions, grade, publicQuestion, resultStatus } from './d
 const FIELDS=['email','hoTen','maSinhVien','lop','khoa','truong','sdt'];
 const SCHOOLS=['Trường Đại học Công nghệ Giao thông vận tải','Đại học Phenikaa','Trường Đại học Đại Nam','Trường Đại học Kiến trúc Hà Nội','Trường Đại học Lâm nghiệp','Trường Đại học Nghệ thuật Sư phạm Trung ương','Trường Đại học Sư phạm Thể dục Thể thao'];
 const enc=new TextEncoder();
+const questionBankCache=new Map();
+const QUESTION_BANK_CACHE_MS=15000;
 const json=(obj,status=200,headers={})=>new Response(JSON.stringify(obj),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers}});
 const nowISO=()=>new Date().toISOString();
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toUpperCase();
@@ -39,14 +41,26 @@ function contestIdFromQuestion(r){return r.contest_id||'';}
 function isOpen(row){if(!row?.is_open)return false;const t=Date.now();return (!row.starts_at||t>=Date.parse(row.starts_at))&&(!row.ends_at||t<=Date.parse(row.ends_at));}
 async function getContest(env){const id=contestId(env),rows=await list(env,'contests',{id:`eq.${id}`,select:'*',limit:1});return rows[0]||null;}
 async function config(env){const id=contestId(env),row=await getContest(env);return {contestId:id,program:row?.title||contestTitle(id),open:isOpen(row),baseOpen:!!row?.is_open,schedule:row?.starts_at&&row?.ends_at?{start:row.starts_at,end:row.ends_at}:null,rules:{[id]:RULES[id]}};}
-async function loadQuestions(env,id){const rows=await list(env,'questions',{contest_id:`eq.${id}`,status:'eq.ACTIVE',select:'*',order:'id.asc',limit:1200});return rows.map(asQuestion);}
+async function loadQuestions(env,id){
+  const now=Date.now(),cached=questionBankCache.get(id);
+  if(cached?.questions&&cached.expiresAt>now)return cached.questions;
+  if(cached?.pending)return cached.pending;
+  const pending=(async()=>{
+    const rows=await list(env,'questions',{contest_id:`eq.${id}`,status:'eq.ACTIVE',select:'id,contest_id,topic,body,choice_a,choice_b,choice_c,choice_d,correct_answer,points,status',order:'id.asc',limit:1200});
+    const questions=rows.map(asQuestion);
+    questionBankCache.set(id,{questions,expiresAt:Date.now()+QUESTION_BANK_CACHE_MS});
+    return questions;
+  })();
+  questionBankCache.set(id,{pending,expiresAt:0});
+  try{return await pending;}catch(error){if(questionBankCache.get(id)?.pending===pending)questionBankCache.delete(id);throw error;}
+}
 function publicQuestions(questions){return questions.map(publicQuestion);}
 
 async function createSession(body,env){
   const id=contestId(env),c=body.candidate||{};if(body.contest!==id)throw new Error('Cuộc thi không thuộc cổng thi này.');requireFields(c);
   if(!isOpen(await getContest(env)))throw new Error('Cuộc thi hiện chưa mở.');
   const studentId=String(c.maSinhVien).trim(),email=String(c.email).trim().toLowerCase(),phone=String(c.sdt).replace(/[\s.-]/g,'');
-  const byStudent=(await list(env,'candidates',{student_id:`eq.${studentId}`,select:'*',limit:1}))[0];
+  const byStudent=(await list(env,'candidates',{student_id:`eq.${studentId}`,select:'student_id,email,eligibility',limit:1}))[0];
   if(byStudent&&byStudent.email.toLowerCase()!==email)throw new Error('Mã sinh viên này đã được đăng ký với email khác.');
   if(byStudent?.eligibility==='REJECTED')throw new Error('Thông tin đăng ký này đã bị Ban Tổ chức từ chối.');
   if((await list(env,'sessions',{candidate_id:`eq.${studentId}`,contest_id:`eq.${id}`,select:'id',limit:1}))[0])throw new Error('Mã sinh viên này đã có lượt thi cho cuộc thi.');
@@ -143,7 +157,7 @@ async function adminCandidateStatus(body,env,admin){const value=body.approve?'AP
 async function adminViolations(env){const [v,a]=await Promise.all([all(env,'violation_logs',{select:'*',order:'server_time.desc'}),all(env,'admin_actions',{select:'*',order:'created_at.desc'})]);const rows=[...v.map(x=>({sessionId:x.session_id,maSinhVien:x.student_id,email:x.email,contest:x.contest_id,event:x.event,serverTime:x.server_time,action:x.action,review:statusLabel(x.review)})),...a.map(x=>({sessionId:'',maSinhVien:'',email:x.admin_email,contest:x.contest_id,event:x.event,serverTime:x.created_at,action:'GHI NHẬN QUẢN TRỊ',review:x.detail}))];return rows.slice(0,100);}
 async function adminDisqualify(body,env,admin){const id=String(body.sessionId||'');if(!/^[0-9a-f-]{36}$/i.test(id))throw new Error('Phiên thi không hợp lệ.');const sessions=await list(env,'sessions',{id:`eq.${id}`,contest_id:`eq.${contestId(env)}`,select:'*',limit:1}),s=sessions[0];if(!s)throw new Error('Không tìm thấy phiên thi.');if(!Number(s.violations))throw new Error('Phiên này chưa có sự kiện vi phạm được ghi nhận.');const result=await rpc(env,'finish_exam',{p_session_id:s.id,p_now:nowISO(),p_reason:'BAN_TO_CHUC_XAC_MINH_VI_PHAM',p_token_hash:s.token_hash});await patch(env,'results',{session_id:`eq.${s.id}`},{status:'BI_LOAI',reason:'BAN_TO_CHUC_XAC_MINH_VI_PHAM',violations:s.violations});await patch(env,'sessions',{id:`eq.${s.id}`},{status:'BI_LOAI',last_seen:nowISO()});await logAdmin(env,admin,'ADMIN_LOAI_VI_PHAM',`${s.candidate_id}: ${result?.score??''} điểm; ${s.violations} sự kiện`);return {saved:true};}
 async function adminQuestions(env){const rows=await all(env,'questions',{contest_id:`eq.${contestId(env)}`,select:'*',order:'id.asc'});return rows.map((q,i)=>({...asQuestion(q),row:i+2}));}
-async function updateQuestion(body,env,admin){const rows=await adminQuestions(env),old=rows.find(q=>q.row===Number(body.row));if(!old)throw new Error('Không tìm thấy câu hỏi cần sửa.');const status=body.trangThai==='ACTIVE'?'ACTIVE':'INACTIVE';const patchBody={id:String(body.id||'').trim(),topic:String(body.topic||''),body:String(body.noiDung||''),choice_a:String(body.A||''),choice_b:String(body.B||''),choice_c:String(body.C||''),choice_d:String(body.D||''),correct_answer:String(body.dapAn||'').toUpperCase(),points:Number(body.diem),status};if(!patchBody.id||![patchBody.body,patchBody.choice_a,patchBody.choice_b,patchBody.choice_c,patchBody.choice_d].every(Boolean)||!['A','B','C','D'].includes(patchBody.correct_answer)||!Number.isFinite(patchBody.points))throw new Error('Nội dung câu hỏi hoặc trạng thái chưa hợp lệ.');const result=await patch(env,'questions',{id:`eq.${old.id}`,contest_id:`eq.${contestId(env)}`},patchBody);if(!result?.length)throw new Error('Không lưu được câu hỏi.');await logAdmin(env,admin,'ADMIN_SUA_CAUHOI',`${contestId(env)} câu ${old.id}`);return {saved:true};}
+async function updateQuestion(body,env,admin){const rows=await adminQuestions(env),old=rows.find(q=>q.row===Number(body.row));if(!old)throw new Error('Không tìm thấy câu hỏi cần sửa.');const status=body.trangThai==='ACTIVE'?'ACTIVE':'INACTIVE';const patchBody={id:String(body.id||'').trim(),topic:String(body.topic||''),body:String(body.noiDung||''),choice_a:String(body.A||''),choice_b:String(body.B||''),choice_c:String(body.C||''),choice_d:String(body.D||''),correct_answer:String(body.dapAn||'').toUpperCase(),points:Number(body.diem),status};if(!patchBody.id||![patchBody.body,patchBody.choice_a,patchBody.choice_b,patchBody.choice_c,patchBody.choice_d].every(Boolean)||!['A','B','C','D'].includes(patchBody.correct_answer)||!Number.isFinite(patchBody.points))throw new Error('Nội dung câu hỏi hoặc trạng thái chưa hợp lệ.');const result=await patch(env,'questions',{id:`eq.${old.id}`,contest_id:`eq.${contestId(env)}`},patchBody);if(!result?.length)throw new Error('Không lưu được câu hỏi.');questionBankCache.delete(contestId(env));await logAdmin(env,admin,'ADMIN_SUA_CAUHOI',`${contestId(env)} câu ${old.id}`);return {saved:true};}
 async function exportResults(env){const [rows,candidates]=await Promise.all([all(env,'results',{contest_id:`eq.${contestId(env)}`,select:'*',order:'ended_at.asc'}),all(env,'candidates',{select:'student_id,phone'})]),phones=new Map(candidates.map(c=>[c.student_id,c.phone]));const keys=['contest_id','full_name','email','student_id','class_name','faculty','school','phone','started_at','ended_at','seconds','total','correct','wrong','blank','score','violations','status','reason'];const names=['Cuộc thi','Họ tên','Email','Mã sinh viên','Lớp','Khoa/Viện','Trường','Số điện thoại','Bắt đầu','Kết thúc','Thời gian (giây)','Tổng câu','Đúng','Sai','Bỏ trống','Điểm','Số vi phạm','Trạng thái','Lý do'];return {headers:names,rows:rows.map(r=>keys.map(k=>k==='phone'?phones.get(r.student_id)||'':r[k]))};}
 function cors(req,env){const origin=req.headers.get('origin'),allowed=env.ALLOWED_ORIGIN||'';return {'access-control-allow-origin':origin===allowed?origin:allowed,'access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'Content-Type,Authorization','vary':'Origin'};}
 export default {async fetch(req,env){const headers=cors(req,env);if(req.method==='OPTIONS')return new Response(null,{status:204,headers});const url=new URL(req.url);try{
