@@ -93,6 +93,29 @@ async function adminIdentity(req,env){
 async function logAdmin(env,admin,event,detail=''){await insert(env,'admin_actions',{admin_email:admin.email,event,detail,contest_id:contestId(env)});}
 function statusLabel(v){return v==='APPROVED'?'ĐỦ ĐIỀU KIỆN':v==='REJECTED'?'TỰ KHAI – TỪ CHỐI':'TỰ KHAI – CHỜ BAN TỔ CHỨC XÁC MINH';}
 async function adminSummary(env){const id=contestId(env),[candidates,sessions,results,row]=await Promise.all([all(env,'candidates',{select:'*',order:'created_at.asc'}),all(env,'sessions',{select:'*',order:'started_at.asc'}),all(env,'results',{select:'*',order:'ended_at.desc'}),getContest(env)]);const bySchool={};for(const c of candidates)bySchool[c.school||'Chưa ghi nhận']=(bySchool[c.school||'Chưa ghi nhận']||0)+1;return {registrations:candidates.length,unverified:candidates.filter(c=>c.eligibility!=='APPROVED').length,sessions:sessions.length,active:sessions.filter(s=>s.status==='DANG_THI').length,completed:results.filter(r=>['HOAN_THANH','DAT','KHONG_DAT'].includes(r.status)).length,disqualified:results.filter(r=>r.status==='BI_LOAI').length,status:isOpen(row)?'MỞ THI':'ĐÓNG',baseOpen:!!row?.is_open,schedule:row?.starts_at&&row?.ends_at?{start:row.starts_at,end:row.ends_at}:null,byContest:{[id]:{sessions:sessions.length,completed:results.length}},bySchool,results:results.slice(0,50).map(r=>({contest:r.contest_id,score:r.score,status:r.status,seconds:r.seconds}))};}
+async function adminDashboard(env){
+  const id=contestId(env);
+  const [candidates,sessions,results,violations,contest]=await Promise.all([
+    all(env,'candidates',{select:'*',order:'created_at.asc'}),
+    all(env,'sessions',{contest_id:`eq.${id}`,select:'id,candidate_id,status,violations,started_at',order:'started_at.desc'}),
+    all(env,'results',{contest_id:`eq.${id}`,select:'*',order:'ended_at.desc'}),
+    all(env,'violation_logs',{contest_id:`eq.${id}`,select:'session_id,student_id,event,server_time',order:'server_time.desc'}),
+    getContest(env)
+  ]);
+  const sessionByStudent=new Map(sessions.map(s=>[s.candidate_id,s]));
+  const resultByStudent=new Map(results.map(r=>[r.student_id,r]));
+  const violationByStudent=new Map();
+  for(const v of violations){if(!v.student_id)continue;const current=violationByStudent.get(v.student_id)||{count:0,events:new Set()};current.count++;current.events.add(v.event);violationByStudent.set(v.student_id,current);}
+  const participants=new Set([...sessionByStudent.keys(),...resultByStudent.keys()]);
+  const statusLabel=status=>({DAT:'Đạt',KHONG_DAT:'Không Đạt',HOAN_THANH:'Hoàn thành',BI_LOAI:'Vi phạm',DANG_THI:'Đang thi'}[status]||status||'Chưa thi');
+  const rows=candidates.filter(c=>participants.has(c.student_id)).map(c=>{
+    const result=resultByStudent.get(c.student_id),session=sessionByStudent.get(c.student_id),violation=violationByStudent.get(c.student_id);
+    const violationCount=Math.max(violation?.count||0,Number(session?.violations)||0);
+    const status=violationCount||result?.status==='BI_LOAI'?'Vi phạm':result?statusLabel(result.status):session?.status==='DANG_THI'?'Đang thi':'Chưa thi';
+    return {maSinhVien:c.student_id,hoTen:c.full_name,email:c.email,sdt:c.phone,lop:c.class_name,khoa:c.faculty,truong:c.school,soCauDung:result?.correct??null,tongCau:result?.total??null,diem:result?.score??null,trangThai:status,thoiGianGiay:result?.seconds??null,batDau:result?.started_at||session?.started_at||null,ketThuc:result?.ended_at||null,soViPham:violationCount,suKienViPham:[...(violation?.events||[])].join(', ')};
+  });
+  return {summary:{registrations:rows.length,active:sessions.filter(s=>s.status==='DANG_THI').length,completed:results.length,passed:results.filter(r=>r.status==='DAT').length,failed:results.filter(r=>r.status==='KHONG_DAT').length,violations:rows.filter(r=>r.trangThai==='Vi phạm').length,status:isOpen(contest)?'MỞ THI':'ĐÓNG'},rows};
+}
 async function adminStatus(body,env,admin){await patch(env,'contests',{id:`eq.${contestId(env)}`},{is_open:!!body.open});await logAdmin(env,admin,'ADMIN_DOI_TRANG_THAI',body.open?'MỞ THI':'ĐÓNG');return adminSummary(env);}
 async function adminSchedule(body,env,admin){const start=Date.parse(body.start||''),end=Date.parse(body.end||'');if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)throw new Error('Hãy nhập thời điểm bắt đầu và kết thúc hợp lệ.');await patch(env,'contests',{id:`eq.${contestId(env)}`},{starts_at:new Date(start).toISOString(),ends_at:new Date(end).toISOString()});await logAdmin(env,admin,'ADMIN_CAI_LICH_THI',`${new Date(start).toISOString()} – ${new Date(end).toISOString()}`);return adminSummary(env);}
 async function adminCandidates(env){const rows=await all(env,'candidates',{select:'*',order:'created_at.asc'});return rows.map((c,i)=>({row:i+2,maSinhVien:c.student_id,hoTen:c.full_name,email:c.email,lop:c.class_name,khoa:c.faculty,truong:c.school,sdt:c.phone,eligibility:statusLabel(c.eligibility)}));}
@@ -113,6 +136,7 @@ export default {async fetch(req,env){const headers=cors(req,env);if(req.method==
   if(req.method==='POST'&&url.pathname==='/api/submit'){const ctx=await sessionForToken(req,env,true);return json(await finish(await req.json(),env,ctx),200,headers);}
   if(req.method==='POST'&&url.pathname==='/api/violations'){const ctx=await sessionForToken(req,env);return json(await logViolation(await req.json(),env,ctx),200,headers);}
   if(req.method==='GET'&&url.pathname==='/api/admin/summary'){await adminIdentity(req,env);return json(await adminSummary(env),200,headers);}
+  if(req.method==='GET'&&url.pathname==='/api/admin/dashboard'){await adminIdentity(req,env);return json(await adminDashboard(env),200,headers);}
   if(req.method==='POST'&&url.pathname==='/api/admin/status'){const a=await adminIdentity(req,env);return json(await adminStatus(await req.json(),env,a),200,headers);}
   if(req.method==='POST'&&url.pathname==='/api/admin/schedule'){const a=await adminIdentity(req,env);return json(await adminSchedule(await req.json(),env,a),200,headers);}
   if(req.method==='GET'&&url.pathname==='/api/admin/questions'){await adminIdentity(req,env);return json({questions:await adminQuestions(env)},200,headers);}
