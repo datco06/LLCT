@@ -60,6 +60,10 @@ img { max-width: 100%; }
 .app-alert[role="alert"] { font-weight: 700; }
 .app-actions { display: flex; flex-wrap: wrap; gap: 11px; margin-top: 22px; }
 .app-actions .button { flex: 1 1 180px; }
+.app-actions-single { margin-top: 21px; }
+.app-actions-single .button { flex: 1 1 100%; }
+.resume-link { display: block; margin: 14px auto 0; padding: 5px 8px; border: 0; background: transparent; color: #245b97; font: 700 16px/1.4 var(--font-body); text-align: center; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.resume-link:hover { color: #173f6c; }
 .button {
   display: inline-flex; min-height: 50px; align-items: center; justify-content: center; gap: 10px; padding: 12px 20px;
   border: 1px solid var(--color-primary); border-radius: 10px; background: var(--color-primary); color: white;
@@ -68,6 +72,9 @@ img { max-width: 100%; }
 }
 .button:hover:not(:disabled) { background: #294f7a; border-color: #294f7a; box-shadow: 0 5px 14px rgba(30, 58, 95, .17); transform: translateY(-1px); }
 .button:disabled { cursor: not-allowed; opacity: .58; }
+#begin:disabled { border-color: #9aa7b8; background: #9aa7b8; color: #fff; opacity: 1; }
+#begin.is-ready { border-color: #2563eb; background: #2563eb; color: #fff; }
+#begin.is-ready:hover { border-color: #1d4ed8; background: #1d4ed8; }
 .app-secondary { border-color: #c9d8e9; background: var(--color-soft-blue); color: var(--color-primary); }
 .app-secondary:hover:not(:disabled) { border-color: #9eb5cf; background: #dce8f5; color: var(--color-primary); }
 .muted { color: var(--color-muted); }

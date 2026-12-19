@@ -1,6 +1,5 @@
 (() => {
   const root = document.querySelector('#app');
-  const home = document.querySelector('main');
   const pagePath = location.pathname.replace(/\/$/, '');
   const isRegistrationPage = pagePath === '/dang-ky' || pagePath.endsWith('/dang-ky.html');
   const isAdminPage = location.pathname === '/tochuc' || location.pathname === '/tochuc/' || location.pathname.endsWith('/tochuc.html');
@@ -35,10 +34,17 @@
       <label class="form-field">Mã sinh viên<input name="maSinhVien" required></label><label class="form-field">Lớp<input name="lop" required></label>
       <label class="form-field">Khoa / Viện<input name="khoa" required></label><label class="form-field">Trường<select name="truong" required><option value="">-- Chọn trường --</option>${schools.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label>
       <label class="form-field">Số điện thoại<input name="sdt" type="tel" autocomplete="tel" inputmode="tel" required></label>
-    </form><label class="consent"><input type="checkbox" name="consent"><span>Tôi đã đọc thể lệ, hiểu cách hệ thống ghi nhận sự kiện rời trang và đồng ý bắt đầu khi sẵn sàng.</span></label><div class="app-actions"><button class="button" id="begin" ${state.config?'':'disabled'}>Lưu thông tin và bắt đầu thi</button><button class="button app-secondary" id="resume" ${savedSession()?'':'disabled'}>Tiếp tục lượt đang thi trên thiết bị này</button><button class="button app-secondary" id="back-home" type="button">Về trang chủ</button></div><div id="form-error"></div></section>`);
-    document.querySelector('#back-home').onclick=()=>{if(isRegistrationPage){location.href='index.html';return;}root.innerHTML='';home.scrollIntoView({behavior:'smooth'});};
-    document.querySelector('#begin').onclick=beginExam;
-    document.querySelector('#resume').onclick=resumeExam;
+    </form><label class="consent"><input type="checkbox" name="consent"><span>Tôi đã đọc thể lệ, hiểu cách hệ thống ghi nhận sự kiện rời trang và đồng ý bắt đầu khi sẵn sàng.</span></label><div class="app-actions app-actions-single"><button class="button" id="begin" disabled>Lưu thông tin và bắt đầu thi</button></div>${savedSession()?'<button class="resume-link" id="resume" type="button">Tiếp tục lượt thi đang lưu trên thiết bị này</button>':''}<div id="form-error"></div></section>`);
+    const form=document.querySelector('#candidate-form');
+    const begin=document.querySelector('#begin');
+    const consent=document.querySelector('[name=consent]');
+    const updateBeginState=()=>{const ready=Boolean(state.config)&&form.checkValidity()&&consent.checked;begin.disabled=!ready;begin.classList.toggle('is-ready',ready);};
+    form.addEventListener('input',updateBeginState);
+    form.addEventListener('change',updateBeginState);
+    consent.addEventListener('change',updateBeginState);
+    updateBeginState();
+    begin.onclick=beginExam;
+    document.querySelector('#resume')?.addEventListener('click',resumeExam);
   }
   async function beginExam() {
     const form=document.querySelector('#candidate-form');
@@ -47,7 +53,7 @@
     if (!document.querySelector('[name=consent]').checked) return document.querySelector('#form-error').innerHTML=alertBox('Bạn cần xác nhận đã đọc thể lệ.');
     const button=document.querySelector('#begin');button.disabled=true;button.textContent='Đang tạo phiên thi…';
     try { const result=await api('/sessions',{method:'POST',body:JSON.stringify({contest:state.contest,candidate:d})});state.session={id:result.sessionId,token:result.sessionToken,contest:state.contest};try{localStorage.setItem(examStorageKey,JSON.stringify(state.session));}catch{}state.questions=result.questions;state.deadline=Date.parse(result.deadline);state.position=0;state.answers={};state.synced={};if(state.contest==='RCV')state.questionDeadline=Date.parse(result.questionDeadline);renderExam(); }
-    catch(e){document.querySelector('#form-error').innerHTML=alertBox(e.message);button.disabled=false;button.textContent='Lưu thông tin và bắt đầu thi';}
+    catch(e){document.querySelector('#form-error').innerHTML=alertBox(e.message);button.disabled=false;button.classList.add('is-ready');button.textContent='Lưu thông tin và bắt đầu thi';}
   }
   async function resumeExam(){const saved=savedSession();if(!saved)return document.querySelector('#form-error').innerHTML=alertBox('Không tìm thấy lượt thi trên thiết bị này.');const b=document.querySelector('#resume');b.disabled=true;state.session=saved;try{const r=await api('/resume',{method:'POST',body:'{}'});state.questions=r.questions;state.answers=r.answers||{};state.synced={...state.answers};state.position=r.contest==='RCV'?r.position-1:Math.max(0,state.questions.findIndex(q=>!state.answers[q.id]));state.deadline=Date.parse(r.deadline);state.questionDeadline=Date.parse(r.questionDeadline);renderExam();}catch(e){state.session=null;document.querySelector('#form-error').innerHTML=alertBox(e.message);b.disabled=false;}}
   function renderExam() {
