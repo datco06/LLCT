@@ -32,18 +32,28 @@
     const label=contest==='RCV'?'Rung Chuông Vàng':'Tìm hiểu Lý luận chính trị';
     const setupWarning = !state.config ? 'Không kết nối được máy chủ cuộc thi. Vui lòng tải lại trang.' : '';
     show(`<section class="app-panel"><h2>Thông tin thí sinh</h2><p>Điền đầy đủ thông tin để đăng ký và bắt đầu cuộc thi <b>${label}</b>.</p><div id="status">${setupWarning?`<p class="app-alert">${esc(setupWarning)}</p>`:''}</div><form id="candidate-form" class="form-grid">
-      <label class="form-field">Email<input name="email" type="email" autocomplete="email" required></label><label class="form-field">Họ và tên<input name="hoTen" required autocomplete="name"></label>
+      <label class="form-field">Email<input name="email" type="email" autocomplete="email" title="Nhập email hợp lệ, không dùng ký tự có dấu trước @" required></label><label class="form-field">Họ và tên<input name="hoTen" required autocomplete="name"></label>
       <label class="form-field">Mã sinh viên<input name="maSinhVien" required></label><label class="form-field">Lớp<input name="lop" required></label>
       <label class="form-field">Khoa / Viện<input name="khoa" required></label><label class="form-field">Trường<select name="truong" required><option value="">-- Chọn trường --</option>${schools.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label>
-      <label class="form-field">Số điện thoại<input name="sdt" type="tel" autocomplete="tel" inputmode="tel" required></label>
-    </form><label class="consent"><input type="checkbox" name="consent"><span>Tôi đã đọc thể lệ, hiểu cách hệ thống ghi nhận sự kiện rời trang và đồng ý bắt đầu khi sẵn sàng.</span></label><div class="app-actions app-actions-single"><button class="button" id="begin" disabled>Lưu thông tin và bắt đầu thi</button></div>${savedSession()?'<button class="resume-link" id="resume" type="button">Tiếp tục lượt thi đang lưu trên thiết bị này</button>':''}${isRegistrationPage?'':'<a href="#" class="registration-back" id="back-home">← Về trang chủ</a>'}<div id="form-error"></div></section>`);
+      <label class="form-field">Số điện thoại<input name="sdt" type="tel" autocomplete="tel" inputmode="tel" pattern="(0[0-9]{9}|\\+84[0-9]{9})" title="Nhập 10 số bắt đầu bằng 0 hoặc +84 và 9 số tiếp theo" required></label>
+    </form><label class="consent"><input type="checkbox" name="consent"><span>Tôi đã đọc thể lệ, hiểu cách hệ thống ghi nhận sự kiện rời trang và đồng ý bắt đầu khi sẵn sàng.</span></label><div class="app-actions app-actions-single"><button class="button" id="begin" disabled>Lưu thông tin và bắt đầu thi</button></div><p id="begin-hint" class="form-hint" aria-live="polite"></p>${savedSession()?'<button class="resume-link" id="resume" type="button">Tiếp tục lượt thi đang lưu trên thiết bị này</button>':''}${isRegistrationPage?'':'<a href="#" class="registration-back" id="back-home">← Về trang chủ</a>'}<div id="form-error"></div></section>`);
     const form=document.querySelector('#candidate-form');
     const begin=document.querySelector('#begin');
     const consent=document.querySelector('[name=consent]');
-    const updateBeginState=()=>{const ready=Boolean(state.config)&&form.checkValidity()&&consent.checked;begin.disabled=!ready;begin.classList.toggle('is-ready',ready);};
+    const updateBeginState=()=>{
+      const invalidField=[...form.elements].find(field=>field.willValidate&&!field.validity.valid);
+      const ready=Boolean(state.config)&&!invalidField&&consent.checked;
+      begin.disabled=!ready;begin.classList.toggle('is-ready',ready);
+      const hint=document.querySelector('#begin-hint');
+      const names={email:'Email',hoTen:'Họ và tên',maSinhVien:'Mã sinh viên',lop:'Lớp',khoa:'Khoa / Viện',truong:'Trường',sdt:'Số điện thoại'};
+      hint.textContent=ready?'Thông tin hợp lệ. Bạn có thể bắt đầu thi.':!state.config?'Chưa kết nối được máy chủ cuộc thi. Hãy tải lại trang.':invalidField?`${names[invalidField.name]||'Thông tin'} chưa hợp lệ. ${invalidField.name==='email'?'Email cần đúng định dạng và không dùng ký tự có dấu trước @.':invalidField.name==='sdt'?'Nhập 10 số bắt đầu bằng 0 hoặc +84 và 9 số tiếp theo.':'Hãy kiểm tra lại ô này.'}`:'Hãy xác nhận đã đọc thể lệ để bắt đầu thi.';
+      hint.classList.toggle('form-hint-error',!ready);
+    };
     form.addEventListener('input',updateBeginState);
     form.addEventListener('change',updateBeginState);
     consent.addEventListener('change',updateBeginState);
+    form.addEventListener('focusout',updateBeginState);
+    window.addEventListener('pageshow',updateBeginState,{once:true});
     updateBeginState();
     begin.onclick=beginExam;
     document.querySelector('#resume')?.addEventListener('click',resumeExam);
