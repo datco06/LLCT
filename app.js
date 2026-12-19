@@ -27,7 +27,8 @@
   function startRegistration(contest) {
     state.contest=contest;
     const label=contest==='RCV'?'Rung Chuông Vàng':'Tìm hiểu Lý luận chính trị';
-    show(`<section class="app-panel"><h2>Thông tin thí sinh</h2><p>Đăng ký cho cuộc thi <b>${label}</b>. Đăng nhập Google để xác minh email trước khi bắt đầu.</p><div id="status">${state.config?.googleClientId||state.config?.localDemo?'':'<p class="app-alert">Chưa cấu hình API hoặc Google OAuth. Xem README mục cấu hình để bật luồng thi thật.</p>'}</div><div class="form-grid">
+    const setupWarning = !state.config ? 'Không kết nối được máy chủ cuộc thi. Vui lòng tải lại trang.' : !state.config.googleClientId && !state.config.localDemo ? 'Chưa thể bắt đầu thi: hệ thống đăng nhập Google chưa được cấu hình.' : '';
+    show(`<section class="app-panel"><h2>Thông tin thí sinh</h2><p>Đăng ký cho cuộc thi <b>${label}</b>. Đăng nhập Google để xác minh email trước khi bắt đầu.</p><div id="status">${setupWarning?`<p class="app-alert">${esc(setupWarning)}</p>`:''}</div><div class="form-grid">
       <label class="form-field">Email<input name="email" type="email" autocomplete="email" required></label><label class="form-field">Họ và tên<input name="hoTen" required autocomplete="name"></label>
       <label class="form-field">Mã sinh viên<input name="maSinhVien" required></label><label class="form-field">Lớp<input name="lop" required></label>
       <label class="form-field">Khoa / Viện<input name="khoa" required></label><label class="form-field">Trường<select name="truong" required><option value="">-- Chọn trường --</option>${schools.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label>
