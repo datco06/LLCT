@@ -6,3 +6,4 @@ workers_dev = true
 [vars]
 CONTEST_ID = "LLCT"
 ALLOWED_ORIGIN = "https://uttllc.pages.dev"
+SUPABASE_URL = "https://gwuulcdgcqtumnppwwit.supabase.co"
