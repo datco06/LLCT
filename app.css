@@ -102,6 +102,20 @@ img { max-width: 100%; }
 .question-map button:hover { border-color: var(--color-primary); }
 .question-map button.answered { border-color: #8ebcaf; background: var(--color-soft-teal); color: #205847; }
 .question-map button.current { border: 2px solid var(--color-primary); background: var(--color-primary); color: #fff; font-weight: 800; }
+.exam-panel { padding-bottom: calc(var(--exam-controls-space, 170px) + 18px); }
+.exam-controls { position: fixed; z-index: 1000; right: 0; bottom: 0; left: 50%; display: flex; width: min(880px, 100vw); max-height: min(56dvh, 430px); flex-direction: column; gap: 8px; padding: 10px clamp(14px, 3vw, 24px) calc(10px + env(safe-area-inset-bottom)); overflow: hidden; transform: translateX(-50%); border: 1px solid #d7e1ec; border-bottom: 0; border-radius: 16px 16px 0 0; background: rgba(255,255,255,.98); box-shadow: 0 -8px 28px rgba(20,46,78,.14); }
+.question-map-toggle { display: flex; width: 100%; min-height: 38px; align-items: center; justify-content: center; gap: 8px; flex: 0 0 auto; padding: 6px 12px; border: 1px solid #d5e0ec; border-radius: 9px; background: #f5f8fc; color: var(--color-primary); font: 700 15px/1.2 var(--font-body); }
+.question-map-toggle:hover { border-color: #9eb5cf; background: var(--color-soft-blue); }
+.question-map-arrow { min-width: 1em; font: 700 18px/1 Arial, sans-serif; }
+.question-map-count { color: var(--color-muted); font-size: 14px; }
+.question-map[hidden] { display: none !important; }
+.exam-controls .question-map { min-height: 0; max-height: min(28dvh, 220px); flex: 0 1 auto; margin: 0; padding: 2px; overflow-y: auto; overscroll-behavior: contain; }
+.exam-controls .app-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 0 0 auto; gap: 8px; margin: 0; }
+.exam-controls .app-actions .button { width: 100%; min-height: 44px; flex: initial; padding: 8px 10px; font-size: 16px; }
+.exam-save-state { min-height: 0; flex: 0 0 auto; font-size: 13px; line-height: 1.25; }
+.exam-save-state:empty { display: none; }
+.exam-active main > .back-home-link { display: none; }
+.exam-active .masthead > a { pointer-events: none; }
 .app-table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 17px; }
 .app-table th, .app-table td { padding: 11px 12px; border-bottom: 1px solid #e3e9f0; text-align: left; vertical-align: top; }
 .app-table th { background: #f3f6fa; color: var(--color-primary); font-weight: 700; }
@@ -150,6 +164,12 @@ img { max-width: 100%; }
   .form-field.full { grid-column: auto; }
   .app-actions { flex-direction: column; }
   .app-actions .button { width: 100%; flex-basis: auto; }
+  .exam-controls { gap: 7px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-radius: 13px 13px 0 0; }
+  .exam-controls .question-map { max-height: min(27dvh, 210px); gap: 6px; }
+  .exam-controls .question-map button { min-width: 34px; min-height: 34px; padding: 5px 8px; }
+  .exam-controls .app-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .exam-controls .app-actions #submit { grid-column: 1 / -1; }
+  .exam-controls .app-actions #submit:only-child { grid-column: 1 / -1; }
   .timer { min-width: 108px; font-size: 22px; }
   .app-table { font-size: 15px; }
   .app-table th, .app-table td { padding: 9px; }
