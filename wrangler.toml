@@ -5,5 +5,4 @@ workers_dev = true
 
 [vars]
 CONTEST_ID = "LLCT"
-# Thay origin này bằng URL Pages của riêng cuộc thi.
-ALLOWED_ORIGIN = "https://YOUR_LLCT_PAGES_DOMAIN"
+ALLOWED_ORIGIN = "https://uttllc.pages.dev"
