@@ -1,7 +1,8 @@
 (() => {
   const root = document.querySelector('#app');
   const home = document.querySelector('main');
-  const isRegistrationPage = location.pathname.endsWith('/dang-ky.html');
+  const pagePath = location.pathname.replace(/\/$/, '');
+  const isRegistrationPage = pagePath === '/dang-ky' || pagePath.endsWith('/dang-ky.html');
   const isAdminPage = location.pathname === '/tochuc' || location.pathname === '/tochuc/' || location.pathname.endsWith('/tochuc.html');
   const API = (window.APP_CONFIG && window.APP_CONFIG.apiBase) || '/api';
   const PORTAL_CONTEST = (window.APP_CONFIG && window.APP_CONFIG.contest) || null;
