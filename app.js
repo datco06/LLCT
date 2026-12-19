@@ -7,7 +7,7 @@
   const isAdminDashboardPage = pagePath === '/thong-ke' || pagePath.endsWith('/thong-ke.html');
   const API = (window.APP_CONFIG && window.APP_CONFIG.apiBase) || '/api';
   const PORTAL_CONTEST = (window.APP_CONFIG && window.APP_CONFIG.contest) || null;
-  const state = { contest: null, session: null, questions: [], answers: {}, synced: {}, pending: false, skipping: false, position: 0, deadline: 0, questionDeadline: 0, tick: null, config: null, questionMapOpen: false, controlsObserver: null };
+  const state = { contest: null, session: null, questions: [], answers: {}, synced: {}, pending: false, skipping: false, position: 0, deadline: 0, questionDeadline: 0, tick: null, config: null, questionMapOpen: false, controlsObserver: null, controlsResizeHandler: null };
   const examStorageKey = `exam-session-${PORTAL_CONTEST || 'contest'}`;
   function savedSession() { try { const s=JSON.parse(localStorage.getItem(examStorageKey)||'null'); return s?.token&&s?.contest===PORTAL_CONTEST?s:null; } catch { return null; } }
   const schools = [
@@ -17,7 +17,7 @@
   ];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const resultStatusLabel = status => ({ DAT: 'Đạt', KHONG_DAT: 'Không Đạt', BI_LOAI: 'Vi phạm', HOAN_THANH: 'Hoàn thành', DANG_THI: 'Đang thi' }[status] || status);
-  const show = (html) => { state.controlsObserver?.disconnect();state.controlsObserver=null;root.innerHTML = html; root.scrollIntoView({behavior:'smooth',block:'start'}); };
+  const show = (html) => { state.controlsObserver?.disconnect();state.controlsObserver=null;if(state.controlsResizeHandler){window.removeEventListener('resize',state.controlsResizeHandler);window.removeEventListener('scroll',state.controlsResizeHandler);window.visualViewport?.removeEventListener('resize',state.controlsResizeHandler);state.controlsResizeHandler=null;}root.innerHTML = html; root.scrollIntoView({behavior:'smooth',block:'start'}); };
   function setExamMode(active){
     document.body.classList.toggle('exam-active',active);
     const bannerLink=document.querySelector('.masthead > a');
@@ -26,11 +26,14 @@
     else if(bannerLink.dataset.examHref){bannerLink.setAttribute('href',bannerLink.dataset.examHref);delete bannerLink.dataset.examHref;bannerLink.removeAttribute('aria-disabled');bannerLink.removeAttribute('tabindex');}
   }
   function observeExamControls(){
-    const panel=root.querySelector('.exam-panel'),controls=root.querySelector('.exam-controls');
-    if(!panel||!controls)return;
-    const update=()=>panel.style.setProperty('--exam-controls-space',`${Math.ceil(controls.getBoundingClientRect().height+20)}px`);
-    update();state.controlsObserver=new ResizeObserver(update);state.controlsObserver.observe(controls);
+    const panel=root.querySelector('.exam-panel'),content=root.querySelector('.exam-content'),controls=root.querySelector('.exam-controls');
+    if(!panel||!content||!controls)return;
+    const update=()=>{const available=controls.getBoundingClientRect().top-content.getBoundingClientRect().top-14;content.style.maxHeight=`${Math.max(150,Math.floor(available))}px`;panel.style.setProperty('--exam-controls-space',`${Math.ceil(controls.getBoundingClientRect().height+20)}px`);};
+    update();state.controlsResizeHandler=update;window.addEventListener('resize',update,{passive:true});window.addEventListener('scroll',update,{passive:true});window.visualViewport?.addEventListener('resize',update,{passive:true});state.controlsObserver=new ResizeObserver(update);state.controlsObserver.observe(controls);
   }
+  document.addEventListener('copy',event=>{if(document.body.classList.contains('exam-active'))event.preventDefault();});
+  document.addEventListener('contextmenu',event=>{if(document.body.classList.contains('exam-active')&&event.target instanceof Element&&event.target.closest('.exam-content'))event.preventDefault();});
+  document.addEventListener('keydown',event=>{if(document.body.classList.contains('exam-active')&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='c'){event.preventDefault();event.stopPropagation();}},true);
   async function api(path, options={}) {
     const headers = {'Content-Type':'application/json', ...(options.headers||{})};
     if (state.session?.token) headers.Authorization = `Bearer ${state.session.token}`;
