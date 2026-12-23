@@ -1,4 +1,4 @@
-import { RULES, SCHOOLS, indexQuestions, chooseQuestions, publicQuestion } from './domain.js';
+import { RULES, canonicalSchoolName, indexQuestions, chooseQuestions, publicQuestion } from './domain.js';
 
 const FIELDS=['email','hoTen','maSinhVien','lop','khoa','truong','sdt'];
 const enc=new TextEncoder();
@@ -34,7 +34,7 @@ async function insert(env,table,row){const rows=await db(env,table,{method:'POST
 async function patch(env,table,filter,row){return db(env,`${table}?${params(filter)}`,{method:'PATCH',headers:{prefer:'return=representation'},body:JSON.stringify(row)});}
 async function rpc(env,name,args){const rows=await db(env,`rpc/${name}`,{method:'POST',body:JSON.stringify(args)});return Array.isArray(rows)?rows[0]:rows;}
 
-function requireFields(c){for(const k of FIELDS)if(!String(c?.[k]||'').trim())throw new Error('Vui lòng điền đủ thông tin thí sinh.');if(!/^\S+@\S+\.\S+$/.test(c.email))throw new Error('Email không hợp lệ.');if(!/^(0\d{9}|\+84\d{9})$/.test(String(c.sdt).replace(/[\s.-]/g,'')))throw new Error('Số điện thoại không hợp lệ.');if(!SCHOOLS.includes(c.truong))throw new Error('Trường không nằm trong danh sách được cấu hình.');}
+function requireFields(c){for(const k of FIELDS)if(!String(c?.[k]||'').trim())throw new Error('Vui lòng điền đủ thông tin thí sinh.');if(!/^\S+@\S+\.\S+$/.test(c.email))throw new Error('Email không hợp lệ.');if(!/^(0\d{9}|\+84\d{9})$/.test(String(c.sdt).replace(/[\s.-]/g,'')))throw new Error('Số điện thoại không hợp lệ.');const school=canonicalSchoolName(c.truong);if(!school)throw new Error('Trường không nằm trong danh sách được cấu hình.');return school;}
 function asQuestion(r){return {id:r.id,contest:contestIdFromQuestion(r),topic:r.topic,noiDung:r.body,A:r.choice_a,B:r.choice_b,C:r.choice_c,D:r.choice_d,dapAn:r.correct_answer,diem:r.points,trangThai:r.status};}
 function contestIdFromQuestion(r){return r.contest_id||'';}
 function isOpen(row){if(!row?.is_open)return false;const t=Date.now();return (!row.starts_at||t>=Date.parse(row.starts_at))&&(!row.ends_at||t<=Date.parse(row.ends_at));}
@@ -58,7 +58,7 @@ async function loadQuestions(env,id){
 function publicQuestions(questions){return questions.map(publicQuestion);}
 
 async function createSession(body,env,batchMode=false){
-  const id=contestId(env),c=body.candidate||{};if(body.contest!==id)throw new Error('Cuộc thi không thuộc cổng thi này.');requireFields(c);
+  const id=contestId(env),c=body.candidate||{};if(body.contest!==id)throw new Error('Cuộc thi không thuộc cổng thi này.');const school=requireFields(c);
   if(!isOpen(await getContest(env)))throw new Error('Cuộc thi chưa được mở.');
   const studentId=String(c.maSinhVien).trim(),email=String(c.email).trim().toLowerCase(),phone=String(c.sdt).replace(/[\s.-]/g,'');
   const byStudent=(await list(env,'candidates',{student_id:`eq.${studentId}`,select:'student_id,email,eligibility',limit:1}))[0];
@@ -66,7 +66,7 @@ async function createSession(body,env,batchMode=false){
   if(byStudent?.eligibility==='REJECTED')throw new Error('Thông tin đăng ký này đã bị Ban Tổ chức từ chối.');
   if((await list(env,'sessions',{candidate_id:`eq.${studentId}`,contest_id:`eq.${id}`,select:'id',limit:1}))[0])throw new Error('Mã sinh viên này đã có lượt thi cho cuộc thi.');
   if(!byStudent&&(await list(env,'candidates',{email:`eq.${email}`,select:'student_id',limit:1}))[0])throw new Error('Email này đã được đăng ký với mã sinh viên khác.');
-  const candidateRow={full_name:String(c.hoTen).trim(),email,class_name:String(c.lop).trim(),faculty:String(c.khoa).trim(),school:c.truong,phone,eligibility:'APPROVED',updated_at:nowISO()};
+  const candidateRow={full_name:String(c.hoTen).trim(),email,class_name:String(c.lop).trim(),faculty:String(c.khoa).trim(),school,phone,eligibility:'APPROVED',updated_at:nowISO()};
   if(byStudent)await patch(env,'candidates',{student_id:`eq.${studentId}`},candidateRow);
   else await insert(env,'candidates',{student_id:studentId,...candidateRow});
   const pool=await loadQuestions(env,id),questions=chooseQuestions(pool,id);const sessionId=crypto.randomUUID(),secret=b64u(crypto.getRandomValues(new Uint8Array(32))),started=new Date(),deadline=new Date(started.getTime()+RULES[id].durationSeconds*1000),candidate={email,hoTen:candidateRow.full_name,maSinhVien:studentId,lop:candidateRow.class_name,khoa:candidateRow.faculty,truong:candidateRow.school,sdt:phone};

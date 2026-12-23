@@ -1,4 +1,4 @@
-import { RULES, SCHOOLS, grade, publicQuestion, resultStatus } from './worker/src/domain.js';
+import { RULES, canonicalSchoolName, grade, publicQuestion, resultStatus } from './worker/src/domain.js';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -18,7 +18,9 @@ const server=createServer(async(req,res)=>{
       if(req.method==='GET'&&url.pathname==='/api/config')return send(res,{program:'Local demo – Cụm Đoàn số 4',open:true,localDemo:true,rules:{RCV:{count:30,durationSeconds:900,perQuestionSeconds:30},LLCT:{count:35,durationSeconds:1200,pass:25}}});
       if(req.method==='POST'&&url.pathname==='/api/sessions-batch'){
         const body=await readBody(req),c=body.candidate||{},contest=body.contest;
-        if(!['RCV','LLCT'].includes(contest)||!c.email||!c.hoTen||!c.maSinhVien||!c.lop||!c.khoa||!c.sdt||!SCHOOLS.includes(c.truong))return send(res,{error:'Điền đủ thông tin thí sinh.'},400);
+        const school=canonicalSchoolName(c.truong);
+        if(!['RCV','LLCT'].includes(contest)||!c.email||!c.hoTen||!c.maSinhVien||!c.lop||!c.khoa||!c.sdt||!school)return send(res,{error:'Điền đủ thông tin thí sinh.'},400);
+        c.truong=school;
         if([...sessions.values()].some(s=>s.candidate.maSinhVien===c.maSinhVien&&s.contest===contest))return send(res,{error:'Tài khoản demo đã dùng lượt thi này. Hãy đổi mã SV demo để thử lại.'},400);
         const id=randomUUID(),secret=randomBytes(24).toString('hex'),started=Date.now(),duration=RULES[contest].durationSeconds*1000,qs=questions(contest);const s={id,token:`${id}.${secret}`,contest,candidate:c,questions:qs,started,deadline:started+duration,qDeadline:contest==='RCV'?started+RULES[contest].perQuestionSeconds*1000:0};sessions.set(id,s);
         return send(res,{serverNow:new Date().toISOString(),perQuestionSeconds:RULES[contest].perQuestionSeconds,sessionId:id,sessionToken:s.token,deadline:new Date(s.deadline).toISOString(),questionDeadline:s.qDeadline?new Date(s.qDeadline).toISOString():null,questions:qs.map(({dapAn,...q})=>q)},201);

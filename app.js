@@ -11,15 +11,98 @@
   const examStorageKey = `exam-session-${PORTAL_CONTEST || 'contest'}`;
   function savedSession() { try { const s=JSON.parse(localStorage.getItem(examStorageKey)||'null'); return s?.token&&s?.contest===PORTAL_CONTEST?s:null; } catch { return null; } }
   const schools = [
-    'Trường Đại học Công nghệ Giao thông vận tải', 'Đại học Phenikaa', 'Trường Đại học Đại Nam',
-    'Trường Đại học Kiến trúc Hà Nội', 'Trường Đại học Lâm nghiệp',
-    'Trường Đại học Nghệ thuật Sư phạm Trung ương', 'Trường Đại học Sư phạm Thể dục Thể thao',
-    'Học viện Báo chí và Tuyên truyền', 'Học viện Chính sách và Phát triển',
-    'Học viện Công nghệ Bưu chính Viễn thông', 'Học viện Phụ nữ Việt Nam',
-    'Học viện Kỹ thuật Mật mã', 'Học viện Tòa án',
-    'Đại học CMC', 'Đại học Công nghệ Đông Á', 'Đại học Kiểm sát Hà Nội',
-    'Đại học Khoa học và Công nghệ Hà Nội', 'Đại học Kinh tế – Kỹ thuật Công nghiệp',
-    'Đại học Nguyễn Trãi'
+    "Trường Đại học Công nghệ Giao thông vận tải",
+    "Đại học Phenikaa",
+    "Trường Đại học Đại Nam",
+    "Trường Đại học Kiến trúc Hà Nội",
+    "Trường Đại học Lâm nghiệp",
+    "Trường Đại học Sư phạm Nghệ thuật Trung ương",
+    "Trường Đại học Sư phạm Thể dục thể thao Hà Nội",
+    "Học viện Báo chí và Tuyên truyền",
+    "Học viện Chính sách và Phát triển",
+    "Học viện Công nghệ Bưu chính Viễn thông",
+    "Học viện Phụ nữ Việt Nam",
+    "Học viện Kỹ thuật Mật mã",
+    "Học viện Tòa án",
+    "Đại học CMC",
+    "Đại học Công nghệ Đông Á",
+    "Đại học Kiểm sát Hà Nội",
+    "Đại học Khoa học và Công nghệ Hà Nội",
+    "Đại học Kinh tế – Kỹ thuật Công nghiệp",
+    "Đại học Nguyễn Trãi",
+    "Đại học Bách khoa Hà Nội",
+    "Đại học Công nghiệp Hà Nội",
+    "Đại học Kinh tế quốc dân",
+    "Đại học Quốc gia Hà Nội",
+    "Học viện Âm nhạc Quốc gia Việt Nam",
+    "Học viện Hành chính và Quản trị công",
+    "Học viện Ngân hàng",
+    "Học viện Ngoại giao",
+    "Học viện Nông nghiệp Việt Nam",
+    "Học viện Quản lý giáo dục",
+    "Học viện Tài chính",
+    "Học viện Y Dược học cổ truyền Việt Nam",
+    "Hội Sinh viên thành phố Hà Nội",
+    "Trường Cao đẳng Cộng đồng Hà Tây",
+    "Trường Cao đẳng Công nghệ cao Hà Nội",
+    "Trường Cao đẳng Điện tử - Điện lạnh Hà Nội",
+    "Trường Cao đẳng Kinh tế - Kỹ thuật Thương mại",
+    "Trường Cao đẳng Nghệ thuật Hà Nội",
+    "Trường Cao đẳng Sư phạm Trung ương",
+    "Trường Cao đẳng Xây dựng Công trình Đô thị",
+    "Trường Cao đẳng Xây dựng số 1",
+    "Trường Cao đẳng Y tế Hà Đông",
+    "Trường Cao đẳng Y tế Hà Nội",
+    "Trường Đại học Công đoàn",
+    "Trường Đại học Công nghệ, ĐHQGHN",
+    "Trường Đại học Công nghiệp Việt - Hung",
+    "Trường Đại học Dược Hà Nội",
+    "Trường Đại học Luật, ĐHQGHN",
+    "Trường Đại học Điện lực",
+    "Trường Đại học Đông Đô",
+    "Trường Đại học FPT",
+    "Trường Đại học Giáo dục, ĐHQGHN",
+    "Trường Đại học Giao thông vận tải",
+    "Trường Đại học Hà Nội",
+    "Trường Đại học Hòa Bình",
+    "Trường Đại học Khoa học Tự nhiên, ĐHQGHN",
+    "Trường Đại học Khoa học Xã hội và Nhân văn, ĐHQGHN",
+    "Trường Đại học Kinh doanh và Công nghệ",
+    "Trường Đại học Kinh tế, ĐHQGHN",
+    "Trường Đại học Lao động xã hội",
+    "Trường Đại học Luật Hà Nội",
+    "Trường Đại học Mỏ - Địa chất",
+    "Trường Đại học Mở Hà Nội",
+    "Trường Đại học Mỹ thuật Công nghiệp",
+    "Trường Đại học Mỹ thuật Việt Nam",
+    "Trường Đại học Ngoại ngữ, ĐHQGHN",
+    "Trường Đại học Ngoại thương",
+    "Trường Đại học Phương Đông",
+    "Trường Đại học Sân khấu điện ảnh Hà Nội",
+    "Trường Đại học Sư phạm Hà Nội",
+    "Trường Đại học Sư phạm Hà Nội 2",
+    "Trường Đại học Tài chính - Ngân hàng Hà Nội",
+    "Trường Đại học Thành Đô",
+    "Trường Đại học Thăng Long",
+    "Trường Đại học Thủ đô Hà Nội",
+    "Trường Đại học Thủy lợi",
+    "Trường Đại học Thương mại",
+    "Trường Đại học Văn hóa Hà Nội",
+    "Trường Đại học Việt Nhật, ĐHQGHN",
+    "Trường Đại học VinUni",
+    "Trường Đại học Xây dựng Hà Nội",
+    "Trường Đại học Y Dược, ĐHQGHN",
+    "Trường Đại học Y Hà Nội",
+    "Trường Đại học Y tế công cộng",
+    "Trường Khoa học liên ngành và Nghệ thuật, ĐHQGHN",
+    "Trường Quản trị và Kinh doanh, ĐHQGHN",
+    "Trường Quốc tế, ĐHQGHN",
+  ];
+  const schoolAliases = [
+    ["Trường Đại học Bách Khoa Hà Nội", "Đại học Bách khoa Hà Nội"],
+    ["Trường Đại học Nghệ thuật Sư phạm Trung ương", "Trường Đại học Sư phạm Nghệ thuật Trung ương"],
+    ["Trường Đại học Sư phạm Thể dục Thể thao", "Trường Đại học Sư phạm Thể dục thể thao Hà Nội"],
+    ["Trường Đại học Đại học Luật, ĐHQGHN", "Trường Đại học Luật, ĐHQGHN"],
   ];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const resultStatusLabel = status => ({ DAT: 'Đạt', KHONG_DAT: 'Không Đạt', BI_LOAI: 'Vi phạm', HOAN_THANH: 'Hoàn thành', DANG_THI: 'Đang thi' }[status] || status);
@@ -64,7 +147,8 @@
   }
   function matchingSchool(value) {
     const name = normalizeSchoolName(value);
-    return schools.find(school => normalizeSchoolName(school) === name);
+    return schools.find(school => normalizeSchoolName(school) === name)
+      || schoolAliases.find(([alias]) => normalizeSchoolName(alias) === name)?.[1];
   }
   function setupSchoolSearch(form) {
     const input = form.elements.truong;
@@ -84,7 +168,8 @@
     }
     function showList(query) {
       const text = normalizeSchoolName(query);
-      matches = schools.filter(school => normalizeSchoolName(school).includes(text));
+      matches = schools.filter(school => normalizeSchoolName(school).includes(text)
+        || schoolAliases.some(([alias, canonical]) => canonical === school && normalizeSchoolName(alias).includes(text)));
       list.innerHTML = matches.length
         ? matches.map((school, index) => `<li id="school-option-${index}" role="option" aria-selected="false" data-school-index="${index}">${esc(school)}</li>`).join('')
         : '<li class="school-empty" role="presentation">Không tìm thấy trường phù hợp.</li>';
