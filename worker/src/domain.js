@@ -2,6 +2,17 @@ export const RULES = {
   RCV: { count: 30, durationSeconds: 15 * 60, perQuestionSeconds: 30, pass: 0 },
   LLCT: { count: 35, durationSeconds: 20 * 60, perQuestionSeconds: null, pass: 25 },
 };
+export const SCHOOLS = [
+  'Trường Đại học Công nghệ Giao thông vận tải', 'Đại học Phenikaa', 'Trường Đại học Đại Nam',
+  'Trường Đại học Kiến trúc Hà Nội', 'Trường Đại học Lâm nghiệp',
+  'Trường Đại học Nghệ thuật Sư phạm Trung ương', 'Trường Đại học Sư phạm Thể dục Thể thao',
+  'Học viện Báo chí và Tuyên truyền', 'Học viện Chính sách và Phát triển',
+  'Học viện Công nghệ Bưu chính Viễn thông', 'Học viện Phụ nữ Việt Nam',
+  'Học viện Kỹ thuật Mật mã', 'Học viện Tòa án',
+  'Đại học CMC', 'Đại học Công nghệ Đông Á', 'Đại học Kiểm sát Hà Nội',
+  'Đại học Khoa học và Công nghệ Hà Nội', 'Đại học Kinh tế – Kỹ thuật Công nghiệp',
+  'Đại học Nguyễn Trãi'
+];
 export function indexQuestions(rows) {
   const byId=new Map();
   for(const q of rows){

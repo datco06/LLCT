@@ -1,7 +1,6 @@
-import { RULES, indexQuestions, chooseQuestions, publicQuestion } from './domain.js';
+import { RULES, SCHOOLS, indexQuestions, chooseQuestions, publicQuestion } from './domain.js';
 
 const FIELDS=['email','hoTen','maSinhVien','lop','khoa','truong','sdt'];
-const SCHOOLS=['Trường Đại học Công nghệ Giao thông vận tải','Đại học Phenikaa','Trường Đại học Đại Nam','Trường Đại học Kiến trúc Hà Nội','Trường Đại học Lâm nghiệp','Trường Đại học Nghệ thuật Sư phạm Trung ương','Trường Đại học Sư phạm Thể dục Thể thao'];
 const enc=new TextEncoder();
 const questionBankCache=new Map();
 const QUESTION_BANK_CACHE_MS=15000;

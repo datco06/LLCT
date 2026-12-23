@@ -13,7 +13,13 @@
   const schools = [
     'Trường Đại học Công nghệ Giao thông vận tải', 'Đại học Phenikaa', 'Trường Đại học Đại Nam',
     'Trường Đại học Kiến trúc Hà Nội', 'Trường Đại học Lâm nghiệp',
-    'Trường Đại học Nghệ thuật Sư phạm Trung ương', 'Trường Đại học Sư phạm Thể dục Thể thao'
+    'Trường Đại học Nghệ thuật Sư phạm Trung ương', 'Trường Đại học Sư phạm Thể dục Thể thao',
+    'Học viện Báo chí và Tuyên truyền', 'Học viện Chính sách và Phát triển',
+    'Học viện Công nghệ Bưu chính Viễn thông', 'Học viện Phụ nữ Việt Nam',
+    'Học viện Kỹ thuật Mật mã', 'Học viện Tòa án',
+    'Đại học CMC', 'Đại học Công nghệ Đông Á', 'Đại học Kiểm sát Hà Nội',
+    'Đại học Khoa học và Công nghệ Hà Nội', 'Đại học Kinh tế – Kỹ thuật Công nghiệp',
+    'Đại học Nguyễn Trãi'
   ];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const resultStatusLabel = status => ({ DAT: 'Đạt', KHONG_DAT: 'Không Đạt', BI_LOAI: 'Vi phạm', HOAN_THANH: 'Hoàn thành', DANG_THI: 'Đang thi' }[status] || status);
@@ -52,16 +58,104 @@
     return body;
   }
   function alertBox(msg) { return `<div class="app-alert" role="alert">${esc(msg)}</div>`; }
+  function normalizeSchoolName(value) {
+    return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/đ/g, 'd').replace(/[-–—]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function matchingSchool(value) {
+    const name = normalizeSchoolName(value);
+    return schools.find(school => normalizeSchoolName(school) === name);
+  }
+  function setupSchoolSearch(form) {
+    const input = form.elements.truong;
+    const list = form.querySelector('#school-options');
+    let matches = [];
+    let active = -1;
+
+    function validate() {
+      input.setCustomValidity(input.value && !matchingSchool(input.value)
+        ? 'Vui lòng chọn trường trong danh sách.' : '');
+    }
+    function closeList() {
+      list.hidden = true;
+      active = -1;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    }
+    function showList(query) {
+      const text = normalizeSchoolName(query);
+      matches = schools.filter(school => normalizeSchoolName(school).includes(text));
+      list.innerHTML = matches.length
+        ? matches.map((school, index) => `<li id="school-option-${index}" role="option" aria-selected="false" data-school-index="${index}">${esc(school)}</li>`).join('')
+        : '<li class="school-empty" role="presentation">Không tìm thấy trường phù hợp.</li>';
+      active = -1;
+      input.removeAttribute('aria-activedescendant');
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      list.scrollTop = 0;
+    }
+    function chooseSchool(index) {
+      if (!matches[index]) return;
+      input.value = matches[index];
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      closeList();
+    }
+    function moveActive(index) {
+      if (!matches.length) return;
+      active = Math.max(0, Math.min(index, matches.length - 1));
+      list.querySelectorAll('[role="option"]').forEach((option, position) => {
+        option.setAttribute('aria-selected', String(position === active));
+      });
+      const option = list.children[active];
+      input.setAttribute('aria-activedescendant', option.id);
+      option.scrollIntoView({ block: 'nearest' });
+    }
+    input.addEventListener('focus', () => showList(matchingSchool(input.value) ? '' : input.value));
+    input.addEventListener('click', () => {
+      if (list.hidden) showList(matchingSchool(input.value) ? '' : input.value);
+    });
+    input.addEventListener('input', () => {
+      validate();
+      showList(input.value);
+    });
+    input.addEventListener('blur', () => {
+      const school = matchingSchool(input.value);
+      if (school) input.value = school;
+      validate();
+      closeList();
+    });
+    list.addEventListener('mousedown', event => event.preventDefault());
+    list.addEventListener('click', event => {
+      const option = event.target.closest('[data-school-index]');
+      if (option) chooseSchool(Number(option.dataset.schoolIndex));
+    });
+    input.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (list.hidden) showList(matchingSchool(input.value) ? '' : input.value);
+        moveActive(active < 0 ? (event.key === 'ArrowDown' ? 0 : matches.length - 1)
+          : active + (event.key === 'ArrowDown' ? 1 : -1));
+      } else if (event.key === 'Enter' && !list.hidden && matches.length) {
+        event.preventDefault();
+        chooseSchool(active < 0 ? 0 : active);
+      } else if (event.key === 'Escape') {
+        closeList();
+      }
+    });
+    validate();
+  }
   function startRegistration(contest) {
     state.contest=contest;
     const label=contest==='RCV'?'Rung Chuông Vàng':'Cuộc thi Tìm hiểu chủ nghĩa Mác Lê-nin và Tư tưởng Hồ Chí Minh';
     show(`<section class="app-panel"><h2>Thông tin thí sinh</h2><p>Điền đầy đủ thông tin để đăng ký và bắt đầu cuộc thi <b>${label}</b>.</p><form id="candidate-form" class="form-grid">
       <label class="form-field">Email<input name="email" type="email" autocomplete="email" title="Nhập email hợp lệ, không dùng ký tự có dấu trước @" required></label><label class="form-field">Họ và tên<input name="hoTen" required autocomplete="name"></label>
       <label class="form-field">Mã sinh viên<input name="maSinhVien" required></label><label class="form-field">Lớp<input name="lop" required></label>
-      <label class="form-field">Khoa / Viện<input name="khoa" required></label><label class="form-field">Trường<select name="truong" required><option value="">-- Chọn trường --</option>${schools.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label>
+      <label class="form-field">Khoa / Viện<input name="khoa" required></label><div class="form-field school-field"><label for="school-search">Trường</label><input id="school-search" name="truong" type="text" placeholder="Nhập tên trường để tìm kiếm" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="school-options" autocomplete="off" required><ul id="school-options" class="school-options" role="listbox" aria-label="Danh sách trường" hidden></ul></div>
       <label class="form-field">Số điện thoại<input name="sdt" type="tel" autocomplete="tel" inputmode="tel" pattern="(0[0-9]{9}|\\+84[0-9]{9})" title="Nhập 10 số bắt đầu bằng 0 hoặc +84 và 9 số tiếp theo" required></label>
     </form><label class="consent"><input type="checkbox" name="consent"><span>Tôi đã đọc thể lệ, hiểu cách hệ thống ghi nhận sự kiện rời trang và đồng ý bắt đầu khi sẵn sàng.</span></label><div class="app-actions app-actions-single"><button class="button" id="begin" disabled>Lưu thông tin và bắt đầu thi</button></div><p id="begin-hint" class="form-hint" aria-live="polite"></p>${savedSession()?'<button class="resume-link" id="resume" type="button">Tiếp tục lượt thi đang lưu trên thiết bị này</button>':''}${isRegistrationPage?'':'<a href="#" class="registration-back" id="back-home">← Về trang chủ</a>'}<div id="form-error"></div></section>`);
     const form=document.querySelector('#candidate-form');
+    setupSchoolSearch(form);
     const begin=document.querySelector('#begin');
     const consent=document.querySelector('[name=consent]');
     const updateBeginState=()=>{
@@ -70,7 +164,7 @@
       begin.disabled=!ready;begin.classList.toggle('is-ready',ready);
       const hint=document.querySelector('#begin-hint');
       const names={email:'Email',hoTen:'Họ và tên',maSinhVien:'Mã sinh viên',lop:'Lớp',khoa:'Khoa / Viện',truong:'Trường',sdt:'Số điện thoại'};
-      hint.textContent=ready?'Thông tin hợp lệ. Bạn có thể bắt đầu thi.':invalidField?`${names[invalidField.name]||'Thông tin'} chưa hợp lệ. ${invalidField.name==='email'?'Email cần đúng định dạng và không dùng ký tự có dấu trước @.':invalidField.name==='sdt'?'Nhập 10 số bắt đầu bằng 0 hoặc +84 và 9 số tiếp theo.':'Hãy kiểm tra lại ô này.'}`:'Hãy xác nhận đã đọc thể lệ để bắt đầu thi.';
+      hint.textContent=ready?'Thông tin hợp lệ. Bạn có thể bắt đầu thi.':invalidField?`${names[invalidField.name]||'Thông tin'} chưa hợp lệ. ${invalidField.name==='email'?'Email cần đúng định dạng và không dùng ký tự có dấu trước @.':invalidField.name==='sdt'?'Nhập 10 số bắt đầu bằng 0 hoặc +84 và 9 số tiếp theo.':invalidField.name==='truong'?'Vui lòng chọn trường trong danh sách.':'Hãy kiểm tra lại ô này.'}`:'Hãy xác nhận đã đọc thể lệ để bắt đầu thi.';
       hint.classList.toggle('form-hint-error',!ready);
     };
     form.addEventListener('input',updateBeginState);
@@ -87,6 +181,8 @@
     const form=document.querySelector('#candidate-form');
     if (!form.reportValidity()) return;
     const d=Object.fromEntries(new FormData(form));
+    d.truong=matchingSchool(d.truong);
+    if (!d.truong) return document.querySelector('#form-error').innerHTML=alertBox('Vui lòng chọn trường trong danh sách.');
     if (!document.querySelector('[name=consent]').checked) return document.querySelector('#form-error').innerHTML=alertBox('Bạn cần xác nhận đã đọc thể lệ.');
     const button=document.querySelector('#begin');if(button.dataset.busy)return;
     button.dataset.busy='1';button.disabled=true;button.textContent='Đang tạo phiên thi…';

@@ -1,4 +1,4 @@
-import { RULES, grade, publicQuestion, resultStatus } from './worker/src/domain.js';
+import { RULES, SCHOOLS, grade, publicQuestion, resultStatus } from './worker/src/domain.js';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -6,7 +6,6 @@ import { randomUUID, randomBytes } from 'node:crypto';
 
 const root=resolve('.');
 const sessions=new Map();
-const allowedSchools=['Trường Đại học Công nghệ Giao thông vận tải','Đại học Phenikaa','Trường Đại học Đại Nam','Trường Đại học Kiến trúc Hà Nội','Trường Đại học Lâm nghiệp','Trường Đại học Nghệ thuật Sư phạm Trung ương','Trường Đại học Sư phạm Thể dục Thể thao'];
 const questions=(contest)=>Array.from({length:contest==='RCV'?30:35},(_,i)=>({id:`${contest}${String(i+1).padStart(3,'0')}`,noiDung:`[Dữ liệu demo] Câu ${i+1}: chọn phương án A để nhận 1 điểm.`,A:'Đáp án A',B:'Đáp án B',C:'Đáp án C',D:'Đáp án D',dapAn:'A'}));
 const send=(res,data,status=200)=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'http://127.0.0.1:8788','access-control-allow-headers':'Content-Type,Authorization','access-control-allow-methods':'GET,POST,OPTIONS'});res.end(JSON.stringify(data));};
 function readBody(req){return new Promise((resolve,reject)=>{let raw='';req.on('data',x=>raw+=x);req.on('end',()=>{try{resolve(raw?JSON.parse(raw):{});}catch(e){reject(e);}});});}
@@ -19,7 +18,7 @@ const server=createServer(async(req,res)=>{
       if(req.method==='GET'&&url.pathname==='/api/config')return send(res,{program:'Local demo – Cụm Đoàn số 4',open:true,localDemo:true,rules:{RCV:{count:30,durationSeconds:900,perQuestionSeconds:30},LLCT:{count:35,durationSeconds:1200,pass:25}}});
       if(req.method==='POST'&&url.pathname==='/api/sessions-batch'){
         const body=await readBody(req),c=body.candidate||{},contest=body.contest;
-        if(!['RCV','LLCT'].includes(contest)||!c.email||!c.hoTen||!c.maSinhVien||!c.lop||!c.khoa||!c.sdt||!allowedSchools.includes(c.truong))return send(res,{error:'Điền đủ thông tin thí sinh.'},400);
+        if(!['RCV','LLCT'].includes(contest)||!c.email||!c.hoTen||!c.maSinhVien||!c.lop||!c.khoa||!c.sdt||!SCHOOLS.includes(c.truong))return send(res,{error:'Điền đủ thông tin thí sinh.'},400);
         if([...sessions.values()].some(s=>s.candidate.maSinhVien===c.maSinhVien&&s.contest===contest))return send(res,{error:'Tài khoản demo đã dùng lượt thi này. Hãy đổi mã SV demo để thử lại.'},400);
         const id=randomUUID(),secret=randomBytes(24).toString('hex'),started=Date.now(),duration=RULES[contest].durationSeconds*1000,qs=questions(contest);const s={id,token:`${id}.${secret}`,contest,candidate:c,questions:qs,started,deadline:started+duration,qDeadline:contest==='RCV'?started+RULES[contest].perQuestionSeconds*1000:0};sessions.set(id,s);
         return send(res,{serverNow:new Date().toISOString(),perQuestionSeconds:RULES[contest].perQuestionSeconds,sessionId:id,sessionToken:s.token,deadline:new Date(s.deadline).toISOString(),questionDeadline:s.qDeadline?new Date(s.qDeadline).toISOString():null,questions:qs.map(({dapAn,...q})=>q)},201);
