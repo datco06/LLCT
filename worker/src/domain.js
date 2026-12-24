@@ -74,6 +74,7 @@ export const SCHOOLS = [
   "Trường Đại học Sư phạm Hà Nội",
   "Trường Đại học Sư phạm Hà Nội 2",
   "Trường Đại học Tài chính - Ngân hàng Hà Nội",
+  "Trường Đại học Tài nguyên và Môi trường Hà Nội",
   "Trường Đại học Thành Đô",
   "Trường Đại học Thăng Long",
   "Trường Đại học Thủ đô Hà Nội",
@@ -95,6 +96,7 @@ const SCHOOL_ALIASES = new Map([
   ["Trường Đại học Nghệ thuật Sư phạm Trung ương", "Trường Đại học Sư phạm Nghệ thuật Trung ương"],
   ["Trường Đại học Sư phạm Thể dục Thể thao", "Trường Đại học Sư phạm Thể dục thể thao Hà Nội"],
   ["Trường Đại học Đại học Luật, ĐHQGHN", "Trường Đại học Luật, ĐHQGHN"],
+  ["Đại học Tài nguyên Môi trường", "Trường Đại học Tài nguyên và Môi trường Hà Nội"],
 ]);
 export function canonicalSchoolName(name) {
   const school = SCHOOL_ALIASES.get(name) ?? name;
