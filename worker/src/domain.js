@@ -81,6 +81,7 @@ export const SCHOOLS = [
   "Trường Đại học Thủy lợi",
   "Trường Đại học Thương mại",
   "Trường Đại học Văn hóa Hà Nội",
+  "Trường Đại học Văn hóa Nghệ thuật Quân đội",
   "Trường Đại học Việt Nhật, ĐHQGHN",
   "Trường Đại học VinUni",
   "Trường Đại học Xây dựng Hà Nội",
